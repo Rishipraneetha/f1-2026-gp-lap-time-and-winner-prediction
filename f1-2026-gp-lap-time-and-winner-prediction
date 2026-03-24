@@ -1,0 +1,54 @@
+!pip install fastf1
+
+import fastf1 as ff1
+import pandas as pd
+import os
+
+os.makedirs('cache', exist_ok= True)
+ff1.Cache.enable_cache('cache')
+
+session = ff1.get_session(2026, 'China', 'R')
+session.load()
+
+laps = session.laps
+df = laps[['Driver','LapTime','Compound','SpeedST']].dropna()
+
+#convert laptime to seconds
+
+df['LapTime'] = df['LapTime'].dt.total_seconds()
+df.head()
+
+df_original = df.copy() 
+
+#preprocess Data
+
+df = pd.get_dummies(df, columns=['Driver','Compound'])
+df.head()
+
+#Train ML Model (Lap Time Prediction)
+
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+
+x= df.drop('LapTime',axis = 1)
+y= df['LapTime']
+
+x_train, x_test, y_train, y_test= train_test_split(x,y,test_size=0.2)
+
+model = RandomForestRegressor()
+model.fit(x_train, y_train)
+
+print('Model Trained')
+
+
+#Predict Lap Times
+
+predictions = model.predict(x_test)
+print(predictions[:5])
+
+#Predict “Winner”
+
+df_original['PredictedLap'] = model.predict(x)
+
+winner = df_original.groupby('Driver')['PredictedLap'].mean().idxmin()
+print('Predicted winner :' , winner)
